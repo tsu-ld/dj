@@ -1,5 +1,8 @@
 import type { Clock } from '../../core/clock.ts'
 import type { Logger } from '../../core/logger.ts'
+import type { EffectStreamStats } from './effects/output.ts'
+import type { PacingStats } from './pacing.ts'
+import process from 'node:process'
 
 const SAMPLE_MS = 40
 const STALL_MS = 40
@@ -15,6 +18,8 @@ export interface AudioHealthSession {
   readonly guildId: string
   readonly title: string
   readonly ping: () => PingSample
+  readonly pacing?: () => PacingStats
+  readonly effectStats?: () => EffectStreamStats | null
 }
 
 export type AudioEndReason = 'finished' | 'skipped' | 'stopped' | 'error'
@@ -30,11 +35,15 @@ interface Counters {
   stalls: number
   udpMax: number
   wsMax: number
+  udpSeen: boolean
+  wsSeen: boolean
 }
 
 interface Entry {
   readonly session: AudioHealthSession
   readonly counters: Counters
+  readonly pacingStart: PacingStats | null
+  readonly cpuStart: NodeJS.CpuUsage
 }
 
 function freshest(current: number, value: number | undefined): number {
@@ -56,8 +65,15 @@ export function audioHealth(deps: { clock: Clock; logger: Logger }): AudioHealth
     for (const entry of entries.values()) {
       const ping = entry.session.ping()
 
-      entry.counters.udpMax = freshest(entry.counters.udpMax, ping.udp)
-      entry.counters.wsMax = freshest(entry.counters.wsMax, ping.ws)
+      if (ping.udp !== undefined) {
+        entry.counters.udpSeen = true
+        entry.counters.udpMax = freshest(entry.counters.udpMax, ping.udp)
+      }
+
+      if (ping.ws !== undefined) {
+        entry.counters.wsSeen = true
+        entry.counters.wsMax = freshest(entry.counters.wsMax, ping.ws)
+      }
     }
   }
 
@@ -105,7 +121,9 @@ export function audioHealth(deps: { clock: Clock; logger: Logger }): AudioHealth
     start(session) {
       entries.set(session.guildId, {
         session,
-        counters: { lagMax: 0, stalls: 0, udpMax: 0, wsMax: 0 },
+        counters: { lagMax: 0, stalls: 0, udpMax: 0, wsMax: 0, udpSeen: false, wsSeen: false },
+        pacingStart: session.pacing?.() ?? null,
+        cpuStart: process.cpuUsage(),
       })
 
       samplePings()
@@ -124,6 +142,11 @@ export function audioHealth(deps: { clock: Clock; logger: Logger }): AudioHealth
       entries.delete(guildId)
       samplePings()
 
+      const pacing = entry.session.pacing?.()
+      const effect = entry.session.effectStats?.() ?? null
+      const cpu = process.cpuUsage(entry.cpuStart)
+      const memory = process.memoryUsage()
+
       logger.info('music.audio_health', {
         guildId,
         title: entry.session.title,
@@ -131,7 +154,23 @@ export function audioHealth(deps: { clock: Clock; logger: Logger }): AudioHealth
         loopLagMaxMs: entry.counters.lagMax,
         loopStalls: entry.counters.stalls,
         udpPingMaxMs: entry.counters.udpMax,
+        udpPingSeen: entry.counters.udpSeen,
         wsPingMaxMs: entry.counters.wsMax,
+        wsPingSeen: entry.counters.wsSeen,
+        pacingDrops: pacing === undefined ? 0 : pacing.dropped - (entry.pacingStart?.dropped ?? 0),
+        pacingMaxGapMs: pacing?.maxGapMs ?? 0,
+        pacingUnderruns:
+          pacing === undefined ? 0 : pacing.underruns - (entry.pacingStart?.underruns ?? 0),
+        effectMaxProcessMs: effect?.maxProcessMs ?? 0,
+        effectAvgProcessMs:
+          effect === null || effect.chunks === 0
+            ? 0
+            : Math.round((effect.processMs / effect.chunks) * 10) / 10,
+        effectFaulted: effect?.faulted ?? false,
+        cpuUserMs: Math.round(cpu.user / 1000),
+        cpuSystemMs: Math.round(cpu.system / 1000),
+        rssMb: Math.round(memory.rss / 1_048_576),
+        heapMb: Math.round(memory.heapUsed / 1_048_576),
       })
 
       if (entries.size === 0) {

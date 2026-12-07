@@ -90,7 +90,38 @@ test('a song summary carries the worst lag and the pings it saw', () => {
   expect(summary.loopLagMaxMs).toBe(55)
   expect(summary.loopStalls).toBe(1)
   expect(summary.udpPingMaxMs).toBe(210)
+  expect(summary.udpPingSeen).toBe(true)
   expect(summary.wsPingMaxMs).toBe(120)
+  expect(summary.wsPingSeen).toBe(true)
+})
+
+test('the summary carries pacing and effect work measured during the song', () => {
+  const h = harness()
+
+  let drops = 0
+  let underruns = 0
+
+  h.health.start({
+    guildId: 'g1',
+    title: 'Song',
+    ping: noPing,
+    pacing: () => ({ dropped: drops, maxGapMs: 240, underruns }),
+    effectStats: () => ({ processMs: 12, maxProcessMs: 4, chunks: 3, faulted: false }),
+  })
+
+  drops = 9
+  underruns = 3
+  h.tick(0)
+  h.health.end('g1', 'finished')
+
+  const summary = h.only('music.audio_health')
+
+  expect(summary.pacingDrops).toBe(9)
+  expect(summary.pacingMaxGapMs).toBe(240)
+  expect(summary.pacingUnderruns).toBe(3)
+  expect(summary.effectMaxProcessMs).toBe(4)
+  expect(summary.effectAvgProcessMs).toBe(4)
+  expect(summary.effectFaulted).toBe(false)
 })
 
 test('a lag under the stall threshold is measured but not counted', () => {
@@ -106,7 +137,9 @@ test('a lag under the stall threshold is measured but not counted', () => {
   expect(summary.loopLagMaxMs).toBe(30)
   expect(summary.loopStalls).toBe(0)
   expect(summary.udpPingMaxMs).toBe(0)
+  expect(summary.udpPingSeen).toBe(false)
   expect(summary.wsPingMaxMs).toBe(0)
+  expect(summary.wsPingSeen).toBe(false)
 })
 
 test('a long stall logs once, and again only after ten seconds', () => {

@@ -66,6 +66,7 @@ export function testView(overrides: Partial<QueueView> = {}): QueueView {
     upcoming,
     paused: false,
     radio: false,
+    effect: 'original',
     size: (current === null ? 0 : 1) + upcoming.length,
     ...overrides,
   }
@@ -236,6 +237,14 @@ export function fakeMusic(overrides: Partial<MusicPort> = {}): MusicRecorder {
       calls.push('radio')
 
       return true
+    },
+    async setEffect(_guildId, mode) {
+      calls.push('setEffect')
+
+      return mode
+    },
+    effect() {
+      return 'original'
     },
     async seek() {
       calls.push('seek')

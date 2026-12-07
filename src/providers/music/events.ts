@@ -4,8 +4,10 @@ import type { Logger } from '../../core/logger.ts'
 import type { QueueView } from '../../ports/music.ts'
 import type { AudioEndReason, AudioHealth } from './audio-health.ts'
 import type { AudioCache } from './cache.ts'
+import type { EffectStreamStats } from './effects/output.ts'
 import type { MusicCatalog } from './catalog.ts'
 import type { MusicEmitter } from './emitter.ts'
+import type { PacingStats } from './pacing.ts'
 import { Events as DiscordEvents } from 'discord.js'
 import { Events, isVoiceChannelEmpty } from 'distube'
 import { errorMessage } from '../../core/errors.ts'
@@ -29,10 +31,24 @@ export function musicEvents(deps: {
   leave: (guildId: string) => void
   viewOf: (queue: Queue) => QueueView
   health: AudioHealth
+  pacing?: () => PacingStats
+  effectStats?: (guildId: string) => EffectStreamStats | null
   logger: Logger
 }): MusicEvents {
-  const { player, client, catalog, cache, emitter, forgetStream, leave, viewOf, health, logger } =
-    deps
+  const {
+    player,
+    client,
+    catalog,
+    cache,
+    emitter,
+    forgetStream,
+    leave,
+    viewOf,
+    health,
+    pacing = () => ({ dropped: 0, maxGapMs: 0, underruns: 0 }),
+    effectStats = () => null,
+    logger,
+  } = deps
   const lastSong = new Map<string, string>()
   const detach: Array<() => void> = []
   const noted = new WeakSet<StreamOf>()
@@ -116,6 +132,8 @@ export function musicEvents(deps: {
       guildId: queue.id,
       title,
       ping: () => ({ ws: queue.voice.connection.ping.ws, udp: queue.voice.connection.ping.udp }),
+      pacing,
+      effectStats: () => effectStats(queue.id),
     })
     emitter.emit('trackStarted', { ...addressOf(queue), view: viewOf(queue) })
     cache.prefetch(queue.songs[1], queue.id)

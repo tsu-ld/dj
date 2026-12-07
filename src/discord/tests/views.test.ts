@@ -169,12 +169,36 @@ describe('nowPlayingMessage', () => {
       'np:radio',
       'np:queue',
       'np:clear',
+      'np:effect:original:Song 1',
+      'np:effect:nightcore:Song 1',
+      'np:effect:slowed:Song 1',
     ])
     expect(buttons[3]?.style).toBe(ButtonStyle.Success)
     expect(buttons[5]?.label).toBe('Leave')
     expect(buttons[5]?.style).toBe(ButtonStyle.Danger)
+    expect(buttons[6]?.style).toBe(ButtonStyle.Primary)
     expect(textMatching(message, /3 in queue · radio on/)).toBe(
       '## [Song 1](https://youtu.be/1)\n**Playing** · 3:00\n-# 3 in queue · radio on',
+    )
+  })
+
+  test('the active sound effect is selected on the card', () => {
+    const message = card(view({ effect: 'nightcore' }))
+    const buttons = buttonsOf(message)
+
+    expect(buttons.map((button) => [button.customId, button.style])).toEqual([
+      ['np:toggle', ButtonStyle.Secondary],
+      ['np:skip', ButtonStyle.Secondary],
+      ['np:shuffle', ButtonStyle.Secondary],
+      ['np:radio', ButtonStyle.Secondary],
+      ['np:queue', ButtonStyle.Secondary],
+      ['np:clear', ButtonStyle.Danger],
+      ['np:effect:original:Song 1', ButtonStyle.Secondary],
+      ['np:effect:nightcore:Song 1', ButtonStyle.Primary],
+      ['np:effect:slowed:Song 1', ButtonStyle.Secondary],
+    ])
+    expect(textMatching(message, /Nightcore/)).toBe(
+      '## [Song 1](https://youtu.be/1)\n**Playing** · 3:00\n-# Nightcore',
     )
   })
 

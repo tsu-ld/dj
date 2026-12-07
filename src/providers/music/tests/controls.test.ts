@@ -10,6 +10,7 @@ import { MESSAGES } from '../../../messages.ts'
 import { silentLog as log, testTrack as track } from '../../../tests/fixtures.ts'
 import { MusicCatalog } from '../catalog.ts'
 import { musicControls } from '../controls.ts'
+import { effectController } from '../effects/controller.ts'
 import { createEmitter } from '../emitter.ts'
 import {
   capQueue,
@@ -21,6 +22,14 @@ import {
 } from '../queue.ts'
 import { voiceChannelProblem } from '../voice.ts'
 import { extractionStub, memberOf, rejection, streamStub } from './fakes.ts'
+
+test('an effect for a song that already ended is refused', async () => {
+  const { controls } = station()
+
+  await expect(controls.setEffect('guild-1', 'nightcore', 'b')).rejects.toThrow(
+    MESSAGES.effectStale,
+  )
+})
 
 test('queue positions are one-based and bounded by the queue', () => {
   expect(isPositionInQueue(2, 1)).toBe(true)
@@ -161,7 +170,14 @@ test('the view maps the current song, every upcoming song and the queue state', 
 test('an empty queue has no current song', () => {
   const view = queueView({ songs: [], paused: false, autoplay: false }, () => track())
 
-  expect(view).toEqual({ current: null, upcoming: [], paused: false, radio: false, size: 0 })
+  expect(view).toEqual({
+    current: null,
+    upcoming: [],
+    paused: false,
+    radio: false,
+    effect: 'original',
+    size: 0,
+  })
 })
 
 interface FakeSong {
@@ -277,6 +293,7 @@ function station(options: StationOptions = {}): ControlledStation {
     catalog,
     mutations: keyedQueue(),
     emitter,
+    effects: effectController(),
     viewOf: (current) => queueView(current, (song) => catalog.trackOf(song)),
     leave: () => order.push('leave'),
     streamReplaced: () => order.push('streamReplaced'),

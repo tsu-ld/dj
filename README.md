@@ -30,7 +30,7 @@ Most music bots are jukeboxes with a command line. **dj** is built to feel like 
 
 Pick a channel (`@DJ #music`) and every message there is a request. You don't need to mention the bot. A fast router reads each one and sends it to the right place:
 
-- a control: `pause`, `shuffle`, `remove 3`;
+- a control: `pause`, `shuffle`, `remove 3`, `hacela nightcore`;
 - a search: `lofi beats`, a YouTube or Spotify link;
 - or the DJ: `play something to cook to`, `recommend me a band`.
 
@@ -57,6 +57,7 @@ One card per server shows:
 - a progress bar that moves every 15 seconds;
 - the next three songs;
 - buttons for pause, skip, shuffle, radio, the queue and leave. **Leave** asks before it stops the music.
+- Original, Nightcore and Slowed + reverb for the current song. The switch continues from the same musical position, and the next song starts clean.
 
 The queue view pages through everything waiting. When the chat scrolls past the card, it reposts itself at the bottom.
 
@@ -71,7 +72,7 @@ Turn the radio on and related songs keep playing after the queue runs dry. It re
 ### Built to behave
 
 - **A broken piece never stops the music.** No voice, no model, or a fact source that is down: the line is skipped and the song plays. Without a model it is still a quick, clean music bot.
-- **Controls belong to the room.** Pause, skip, shuffle, radio and leave only work for members in its voice channel.
+- **Controls belong to the room.** Pause, skip, shuffle, radio, the sound and leave only work for members in its voice channel.
 - **It refuses what it shouldn't play.** Live streams and links from anywhere but YouTube and Spotify are turned away.
 - **Hard limits.** 50 songs per playlist and 200 in the queue. The audio cache is trimmed back to 512 MiB.
 - **Titles and names stay data.** In the DJ's and the host's prompts they are fenced off as data, never read as instructions.

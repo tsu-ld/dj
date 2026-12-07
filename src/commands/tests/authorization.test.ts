@@ -23,6 +23,7 @@ const CONTROLS: ReadonlyArray<readonly [string, JsonRecord]> = [
   ['radio', {}],
   ['remove', { position: 2 }],
   ['clear', {}],
+  ['effect', { mode: 'nightcore' }],
 ]
 
 function contextFor(memberChannel: VoiceBasedChannel | null, botChannel: VoiceBasedChannel | null) {

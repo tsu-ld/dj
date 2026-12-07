@@ -49,6 +49,7 @@ describe('command registry', () => {
     expect(names).toContain('add_songs')
     expect(names).toContain('set_persona')
     expect(names).toContain('set_channel')
+    expect(names).toContain('effect')
     expect(names).not.toContain('query')
     expect(names).not.toContain('toggle')
     expect(names).not.toContain('seek')
@@ -60,6 +61,7 @@ describe('command registry', () => {
 
     expect(names).toContain('skip')
     expect(names).toContain('remove')
+    expect(names).toContain('effect')
     expect(names).not.toContain('add_songs')
     expect(names).not.toContain('set_channel')
     expect(names).not.toContain('query')

@@ -313,6 +313,91 @@ if (!agent) {
 }
 
 await cleanup()
+
+console.log('== 9. Live sound effects ==')
+await play('hipercandombe maquina de hacer pajaros')
+await Bun.sleep(10_000)
+
+const effectStart = audioMs()
+
+await music.setEffect(GUILD, 'nightcore')
+await Bun.sleep(4000)
+
+const nightcoreEffect = music.effect(GUILD)
+const nightcoreDelta = audioMs() - effectStart
+
+if (nightcoreEffect === 'nightcore' && nightcoreDelta > 3500) {
+  pass(`nightcore stays live (${nightcoreDelta}ms of source in 4s)`)
+} else {
+  fail(
+    'nightcore stays live',
+    `effect=${nightcoreEffect} sourceDelta=${nightcoreDelta}ms song=${currentSong()}`,
+  )
+}
+
+const effectSong = music.view(GUILD)?.current?.id
+
+if (effectSong !== undefined) {
+  await music.seek(GUILD, effectSong, 30)
+  await Bun.sleep(3000)
+
+  if (audioMs() > 30_000) {
+    pass('seek keeps the active effect and lands near the target')
+  } else {
+    fail('seek keeps the active effect and lands near the target', `at=${audioMs()}ms`)
+  }
+}
+
+const slowedStart = audioMs()
+
+await music.setEffect(GUILD, 'slowed')
+await Bun.sleep(4000)
+
+const slowedEffect = music.effect(GUILD)
+const slowedDelta = audioMs() - slowedStart
+
+if (slowedEffect === 'slowed' && slowedDelta > 2000 && slowedDelta < 5000) {
+  pass(`slowed stays live (${slowedDelta}ms of source in 4s)`)
+} else {
+  fail(
+    'slowed stays live',
+    `effect=${slowedEffect} sourceDelta=${slowedDelta}ms song=${currentSong()}`,
+  )
+}
+
+await music.setEffect(GUILD, 'original')
+await Bun.sleep(2000)
+
+if (music.effect(GUILD) === 'original') {
+  pass('original restores the unaltered song')
+} else {
+  fail('original restores the unaltered song', `effect=${music.effect(GUILD)}`)
+}
+
+await music.pause(GUILD)
+const pausedAt = audioMs()
+await Bun.sleep(2000)
+
+if (Math.abs(audioMs() - pausedAt) < 300) {
+  pass('pause freezes the source clock with an effect active')
+} else {
+  fail('pause freezes the source clock with an effect active', `delta=${audioMs() - pausedAt}ms`)
+}
+
+await music.resume(GUILD)
+await Bun.sleep(2000)
+await play('never gonna give you up rick astley')
+await Bun.sleep(3000)
+await music.skip(GUILD, { id: 'e2e', name: 'e2e' })
+await Bun.sleep(5000)
+
+if (music.effect(GUILD) === 'original') {
+  pass('the next song resets to original')
+} else {
+  fail('the next song resets to original', `effect=${music.effect(GUILD)}`)
+}
+
+await cleanup()
 await music.dispose()
 
 console.log(failed === 0 ? '=== ALL PASS ===' : `=== ${failed} FAILED ===`)

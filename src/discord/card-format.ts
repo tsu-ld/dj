@@ -1,5 +1,6 @@
 import type { QueueView, Track } from '../ports/music.ts'
 import { oneLine } from '../core/text.ts'
+import { effectLabel } from '../ports/music.ts'
 
 export const PLAYING_ACCENT = 0x57_f2_87
 export const PAUSED_ACCENT = 0xfe_e7_5c
@@ -108,6 +109,10 @@ export function statusLine(track: Track, view: QueueView): string {
 
   if (view.radio) {
     details.push('radio on')
+  }
+
+  if (view.effect !== 'original') {
+    details.push(effectLabel(view.effect))
   }
 
   return details.length === 0
