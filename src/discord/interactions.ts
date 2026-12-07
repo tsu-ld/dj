@@ -7,6 +7,7 @@ import type {
   Message,
 } from 'discord.js'
 import type { CommandBus, CommandContext, CommandUi } from '../commands/spec.ts'
+import type { JsonRecord } from '../core/json.ts'
 import type { Logger } from '../core/logger.ts'
 import type { MusicPort } from '../ports/music.ts'
 import type { SettingsPort } from '../ports/settings.ts'
@@ -18,7 +19,15 @@ import { MESSAGES } from '../messages.ts'
 import { resolveMember, textChannelOf } from './button-presser.ts'
 import { clearConfirmation, noticeMessage, queueMessage } from './views.ts'
 
-const NOW_PLAYING_ACTIONS = new Set(['toggle', 'skip', 'radio', 'shuffle', 'queue', 'seek'])
+const NOW_PLAYING_ACTIONS = new Set([
+  'toggle',
+  'skip',
+  'radio',
+  'shuffle',
+  'queue',
+  'seek',
+  'effect',
+])
 const CLEARED_LEGACY_FIELDS = { content: null, embeds: [] }
 
 interface InteractionHandlerDeps {
@@ -104,7 +113,11 @@ async function handleNowPlaying(
   }
 
   const args =
-    name === 'seek' ? { seconds: Number.parseInt(rawSeconds, 10), songId: songId.join(':') } : {}
+    name === 'seek'
+      ? { seconds: Number.parseInt(rawSeconds, 10), songId: songId.join(':') }
+      : name === 'effect'
+        ? effectArgs(rawSeconds, songId.join(':'))
+        : {}
 
   await deps.bus.run(
     name,
@@ -179,6 +192,10 @@ async function handleClearConfirmation(
   if (outcome.kind !== 'ok') {
     await interaction.editReply({ components: [] })
   }
+}
+
+function effectArgs(mode: string, songId: string): JsonRecord {
+  return songId === '' ? { mode } : { mode, songId }
 }
 
 async function acknowledgeInteraction(interaction: ButtonInteraction): Promise<void> {

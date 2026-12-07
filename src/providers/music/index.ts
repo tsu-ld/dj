@@ -17,7 +17,10 @@ import { musicControls } from './controls.ts'
 import { createEmitter } from './emitter.ts'
 import { musicEvents } from './events.ts'
 import { extractor } from './extraction.ts'
+import { effectController } from './effects/controller.ts'
+import { effectPlayback } from './effects/voice.ts'
 import { MetadataCatalog } from './metadata.ts'
+import { framePacing } from './pacing.ts'
 import { musicPlay } from './play.ts'
 import { currentForStream, queueView } from './queue.ts'
 import { streamResolver } from './stream.ts'
@@ -66,7 +69,10 @@ export function musicEngine(deps: MusicEngineDeps): MusicPort {
 
   const mutations = keyedQueue()
   const { emitter, clear: clearEvents } = createEmitter()
+  const pacing = framePacing({ logger })
   const health = audioHealth({ clock: deps.clock, logger })
+  const effects = effectController()
+  const playback = effectPlayback({ player, effects, pacing, logger })
   let disposed = false
 
   const audio = audioOverMusic({
@@ -85,6 +91,7 @@ export function musicEngine(deps: MusicEngineDeps): MusicPort {
     welcomeFile: deps.config.welcomeFile,
     createPlayer: createAudioPlayer,
     createResource: createAudioResource,
+    pace: pacing.patch,
   })
 
   function metadataPlugin(): MetadataCatalog {
@@ -101,7 +108,7 @@ export function musicEngine(deps: MusicEngineDeps): MusicPort {
   }
 
   function viewOf(queue: Queue): QueueView {
-    return queueView(queue, (song) => catalog.trackOf(song))
+    return queueView(queue, (song) => catalog.trackOf(song), effects.modeOf(queue.id))
   }
 
   function leave(guildId: string): void {
@@ -144,15 +151,24 @@ export function musicEngine(deps: MusicEngineDeps): MusicPort {
     leave,
     viewOf,
     health,
+    pacing: () => pacing.stats(),
+    effectStats: (guildId) => effects.stats(guildId),
     logger,
   })
 
   const play = musicPlay({ player, catalog, audio, mutations, logger })
+  events.detach.push(
+    emitter.on('queueCleared', ({ guildId }) => effects.clear(guildId)),
+    emitter.on('queueEnded', ({ guildId }) => effects.clear(guildId)),
+    emitter.on('disconnected', ({ guildId }) => effects.clear(guildId)),
+  )
+
   const controls = musicControls({
     player,
     catalog,
     mutations,
     emitter,
+    effects,
     viewOf,
     leave,
     streamReplaced: events.watchStream,
@@ -161,6 +177,7 @@ export function musicEngine(deps: MusicEngineDeps): MusicPort {
   return {
     play,
     ...controls,
+    effect: (guildId) => effects.modeOf(guildId),
     audio,
     on: emitter.on,
     async dispose() {
@@ -169,6 +186,8 @@ export function musicEngine(deps: MusicEngineDeps): MusicPort {
       }
 
       disposed = true
+
+      playback.dispose()
 
       for (const off of events.detach) {
         off()
@@ -191,6 +210,7 @@ export function musicEngine(deps: MusicEngineDeps): MusicPort {
         voice.leave()
       }
 
+      effects.dispose()
       clearEvents()
       stream.dispose()
       cache.dispose()

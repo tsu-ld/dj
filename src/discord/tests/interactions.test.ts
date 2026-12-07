@@ -163,6 +163,27 @@ describe('now-playing buttons', () => {
     expect(recorder.followUps).toEqual([])
   })
 
+  test('an effect button applies the sound and confirms it', async () => {
+    const recorder = fakeInteraction({ customId: 'np:effect:nightcore:Song 1' })
+    const applied: Array<string> = []
+    const { handler } = setup({
+      music: fakeMusic({
+        view: () => view(),
+        async setEffect(_guildId, mode, songId) {
+          applied.push(`${mode}:${songId ?? ''}`)
+
+          return mode
+        },
+      }),
+    })
+
+    await handler(recorder.interaction)
+
+    expect(recorder.deferredUpdates()).toBe(1)
+    expect(applied).toEqual(['nightcore:Song 1'])
+    expect(recorder.followUps[0]?.content).toBe(MESSAGES.effectNightcore)
+  })
+
   test('the queue button posts the public queue card', async () => {
     const channel = fakeChannel('2').channel
     const recorder = fakeInteraction({ customId: 'np:queue', channel })

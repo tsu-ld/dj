@@ -1,5 +1,21 @@
 import type { GuildMember, GuildTextBasedChannel, VoiceBasedChannel } from 'discord.js'
 
+export type EffectMode = 'original' | 'nightcore' | 'slowed'
+
+export const EFFECT_LABELS: Readonly<Record<EffectMode, string>> = {
+  original: 'Original',
+  nightcore: 'Nightcore',
+  slowed: 'Slowed + reverb',
+}
+
+export function isEffectMode(value: unknown): value is EffectMode {
+  return value === 'original' || value === 'nightcore' || value === 'slowed'
+}
+
+export function effectLabel(mode: EffectMode): string {
+  return EFFECT_LABELS[mode]
+}
+
 export interface Track {
   readonly id: string
   readonly title: string
@@ -23,6 +39,7 @@ export interface QueueView {
   readonly upcoming: ReadonlyArray<Track>
   readonly paused: boolean
   readonly radio: boolean
+  readonly effect: EffectMode
   readonly size: number
 }
 
@@ -90,6 +107,8 @@ export interface MusicPort {
   shuffle: (guildId: string) => Promise<void>
   remove: (guildId: string, position: number, by: Listener) => Promise<string>
   radio: (guildId: string) => Promise<boolean>
+  setEffect: (guildId: string, mode: EffectMode, songId?: string) => Promise<EffectMode>
+  effect: (guildId: string) => EffectMode
   seek: (guildId: string, songId: string, seconds: number) => Promise<void>
   view: (guildId: string) => QueueView | null
   status: (guildId: string) => PlaybackStatus | null

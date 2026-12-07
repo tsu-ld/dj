@@ -40,4 +40,10 @@ export const MESSAGES = {
   cleared: 'Cleared the queue and left the voice channel.',
   seekStale: 'That song already ended.',
   seekUnavailable: "I can't jump around in this song right now.",
+  effectOriginal: 'Back to the original.',
+  effectNightcore: 'Nightcore on.',
+  effectSlowed: 'Slowed + reverb on.',
+  effectUnknown: 'I can do original, nightcore or slowed + reverb.',
+  effectStale: 'That song already ended.',
+  effectUnavailable: "I can't change the sound right now, but the music keeps playing.",
 } as const

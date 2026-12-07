@@ -60,6 +60,12 @@ const DISCORD_MAX_BUTTONS_PER_ROW = 5
 const DISCORD_MAX_CUSTOM_ID_LENGTH = 100
 const TIMELINE_POINTS = DISCORD_MAX_BUTTONS_PER_ROW
 
+function effectId(mode: string, songId: string): string {
+  const candidate = `np:effect:${mode}:${songId}`
+
+  return candidate.length <= DISCORD_MAX_CUSTOM_ID_LENGTH ? candidate : `np:effect:${mode}`
+}
+
 interface Position {
   readonly elapsed: number
   readonly total: number
@@ -163,6 +169,28 @@ export function nowPlayingMessage(view: QueueView, elapsedMs: number | null): Vi
         button('Radio', 'np:radio', '📻', view.radio ? ButtonStyle.Success : ButtonStyle.Secondary),
         button('Queue', 'np:queue', '📋'),
         button('Leave', 'np:clear', '🚪', ButtonStyle.Danger),
+      ),
+    )
+    .addActionRowComponents(
+      row(
+        button(
+          'Original',
+          effectId('original', track.id),
+          '🎚️',
+          view.effect === 'original' ? ButtonStyle.Primary : ButtonStyle.Secondary,
+        ),
+        button(
+          'Nightcore',
+          effectId('nightcore', track.id),
+          '⚡',
+          view.effect === 'nightcore' ? ButtonStyle.Primary : ButtonStyle.Secondary,
+        ),
+        button(
+          'Slowed',
+          effectId('slowed', track.id),
+          '🌊',
+          view.effect === 'slowed' ? ButtonStyle.Primary : ButtonStyle.Secondary,
+        ),
       ),
     )
 

@@ -1,6 +1,6 @@
 import type { GuildTextBasedChannel } from 'discord.js'
 import type { Song } from 'distube'
-import type { QueueView, Track } from '../../ports/music.ts'
+import type { EffectMode, QueueView, Track } from '../../ports/music.ts'
 import { isRecord } from '../../core/json.ts'
 import { MAX_QUEUE_SIZE } from '../../limits.ts'
 
@@ -59,6 +59,7 @@ export function capQueue(queue: MutableTrackQueue): number {
 export function queueView<TSong>(
   queue: QueueState & { readonly songs: ReadonlyArray<TSong> },
   trackOf: (song: TSong) => Track,
+  effect: EffectMode = 'original',
 ): QueueView {
   const [current, ...upcoming] = queue.songs
 
@@ -67,6 +68,7 @@ export function queueView<TSong>(
     upcoming: upcoming.map((song) => trackOf(song)),
     paused: queue.paused,
     radio: queue.autoplay,
+    effect,
     size: queue.songs.length,
   }
 }

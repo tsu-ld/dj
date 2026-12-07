@@ -23,8 +23,9 @@ export function audioOverMusic<Resource>(deps: {
   welcomeFile: string
   createPlayer: () => AudioPlayerLike<Resource>
   createResource: (stream: Readable) => Resource
+  pace?: (player: AudioPlayerLike<Resource>) => void
 }): MusicAudio {
-  const { access, logger, welcomeFile, createPlayer, createResource } = deps
+  const { access, logger, welcomeFile, createPlayer, createResource, pace } = deps
   const hasWelcome = existsSync(welcomeFile)
   const speaking = new Set<string>()
   const greeted = new Set<string>()
@@ -48,6 +49,8 @@ export function audioOverMusic<Resource>(deps: {
   ): Promise<boolean> {
     // WORKAROUND(https://github.com/skick1234/DisTube/blob/5.2.3/src/core/DisTubeVoice.ts#L45): distube emits finish on any idle of its own player, then drops the song and may leave; lines play on a separate player. Goes when distube ignores idles it did not start.
     const player = createPlayer()
+
+    pace?.(player)
     // WORKAROUND(https://github.com/discordjs/discord.js/blob/%40discordjs/voice%400.19.2/packages/voice/src/audio/AudioPlayer.ts#L557-L569): a destroy autopauses the player for good, so it never idles; it is stopped on destroy. Goes when a destroy idles it.
     const stopPlayer = (): void => {
       player.stop(true)

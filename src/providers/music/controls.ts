@@ -1,7 +1,14 @@
 import type { DisTube, Queue } from 'distube'
 import type { KeyedQueue } from '../../core/async.ts'
-import type { Listener, MusicPort, PlaybackStatus, QueueView } from '../../ports/music.ts'
+import type {
+  EffectMode,
+  Listener,
+  MusicPort,
+  PlaybackStatus,
+  QueueView,
+} from '../../ports/music.ts'
 import type { MusicCatalog } from './catalog.ts'
+import type { EffectController } from './effects/controller.ts'
 import type { MusicEmitter } from './emitter.ts'
 import { existsSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
@@ -20,6 +27,7 @@ type Controls = Pick<
   | 'shuffle'
   | 'remove'
   | 'radio'
+  | 'setEffect'
   | 'seek'
   | 'view'
   | 'status'
@@ -38,11 +46,12 @@ export function musicControls(deps: {
   catalog: MusicCatalog
   mutations: KeyedQueue
   emitter: MusicEmitter
+  effects: EffectController
   viewOf: (queue: Queue) => QueueView
   leave: (guildId: string) => void
   streamReplaced: (queue: Queue) => void
 }): Controls {
-  const { player, catalog, mutations, emitter, viewOf, leave, streamReplaced } = deps
+  const { player, catalog, mutations, emitter, effects, viewOf, leave, streamReplaced } = deps
 
   function requireQueue(guildId: string): Queue {
     const queue = player.getQueue(guildId)
@@ -70,10 +79,16 @@ export function musicControls(deps: {
     const paused = status === AudioPlayerStatus.Paused || status === AudioPlayerStatus.AutoPaused
     // WORKAROUND(https://github.com/skick1234/DisTube/blob/5.2.3/src/core/DisTubeVoice.ts#L219): playbackTime adds the stream's seek offset before any audio played, and stop() keeps the last stream, so an idle player still reports it; only an on-air player is read.
     const onAir = playing || paused || status === AudioPlayerStatus.Buffering
+    const effectSeconds = onAir ? effects.sourceSeconds(guildId) : null
 
     return {
       state: playing ? 'playing' : paused ? 'paused' : 'idle',
-      playbackDurationMs: onAir ? Math.round(voice.playbackTime * 1000) : 0,
+      playbackDurationMs:
+        effectSeconds === null
+          ? onAir
+            ? Math.round(voice.playbackTime * 1000)
+            : 0
+          : Math.max(0, Math.round(effectSeconds * 1000)),
     }
   }
 
@@ -198,6 +213,27 @@ export function musicControls(deps: {
         emitState(queue)
 
         return queue.autoplay
+      })
+    },
+    async setEffect(guildId, mode: EffectMode, songId?: string) {
+      return mutations.run(guildId, async () => {
+        const queue = requireQueue(guildId)
+
+        if (songId !== undefined && queue.songs[0]?.id !== songId) {
+          throw new UserError(MESSAGES.effectStale)
+        }
+
+        const stream = effects.streamOf(guildId)
+
+        if (stream === null || stream.faulted) {
+          throw new UserError(MESSAGES.effectUnavailable)
+        }
+
+        const applied = effects.setMode(guildId, mode)
+
+        emitState(queue)
+
+        return applied
       })
     },
     async seek(guildId, songId, seconds) {
