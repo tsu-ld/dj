@@ -38,6 +38,24 @@ async function render(
   return { output: Buffer.concat(chunks), stream }
 }
 
+function energy(buffer: Buffer, frequency: number): number {
+  let first: number
+  let second = 0
+  let third = 0
+  const coefficient = 2 * Math.cos((2 * Math.PI * frequency) / RATE)
+  const frames = Math.floor(buffer.length / FRAME_BYTES)
+
+  for (let frame = 0; frame < frames; frame++) {
+    const sample = buffer.readInt16LE(frame * FRAME_BYTES) / 32_768
+
+    first = sample + coefficient * second - third
+    third = second
+    second = first
+  }
+
+  return Math.sqrt(second * second + third * third - coefficient * second * third) / frames
+}
+
 function peak(buffer: Buffer): number {
   let highest = 0
 
@@ -93,6 +111,16 @@ describe('EffectStream', () => {
     expect(stream.heardSeconds()).toBeLessThan(0.25)
   })
 
+  test('chipmunk raises pitch without making the song longer', async () => {
+    const { output, stream } = await render(pcm(1, 440, 0.5), 'chipmunk')
+    const seconds = output.length / (RATE * FRAME_BYTES)
+
+    expect(seconds).toBeCloseTo(1, 1)
+    expect(stream.sourceSeconds()).toBeCloseTo(1, 1)
+    expect(energy(output, 660)).toBeGreaterThan(energy(output, 440) * 4)
+    expect(peak(output)).toBeLessThanOrEqual(1)
+  })
+
   test('nightcore consumes source faster than it plays', async () => {
     const { output, stream } = await render(pcm(1), 'nightcore')
     const seconds = output.length / (RATE * FRAME_BYTES)
@@ -108,7 +136,7 @@ describe('EffectStream', () => {
     const seconds = output.length / (RATE * FRAME_BYTES)
 
     expect(seconds).toBeGreaterThan(1.1)
-    expect(seconds).toBeLessThan(2.3)
+    expect(seconds).toBeLessThan(3.4)
     expect(stream.sourceSeconds()).toBeCloseTo(1, 1)
     expect(peak(output)).toBeLessThanOrEqual(1)
   })
@@ -129,7 +157,7 @@ describe('EffectStream', () => {
     }
   })
 
-  test('the controller resets the sound when the song changes', () => {
+  test('the controller keeps the sound across songs and resets when cleared', () => {
     const effects = effectController()
     const song = { id: 'a' }
     const first = effects.begin('g1', song, 0)
@@ -144,10 +172,13 @@ describe('EffectStream', () => {
     expect(effects.sourceSeconds('g1')).toBe(30)
 
     effects.begin('g1', { id: 'b' }, 0)
-    expect(effects.modeOf('g1')).toBe('original')
+    expect(effects.modeOf('g1')).toBe('nightcore')
 
-    effects.setMode('g1', 'nightcore')
+    effects.setMode('g1', 'chipmunk')
     effects.begin('g1', { id: 'b' }, 0)
+    expect(effects.modeOf('g1')).toBe('chipmunk')
+
+    effects.clear('g1')
     expect(effects.modeOf('g1')).toBe('original')
 
     effects.fail('g1')

@@ -171,6 +171,7 @@ describe('nowPlayingMessage', () => {
       'np:clear',
       'np:effect:original:Song 1',
       'np:effect:nightcore:Song 1',
+      'np:effect:chipmunk:Song 1',
       'np:effect:slowed:Song 1',
     ])
     expect(buttons[3]?.style).toBe(ButtonStyle.Success)
@@ -195,6 +196,7 @@ describe('nowPlayingMessage', () => {
       ['np:clear', ButtonStyle.Danger],
       ['np:effect:original:Song 1', ButtonStyle.Secondary],
       ['np:effect:nightcore:Song 1', ButtonStyle.Primary],
+      ['np:effect:chipmunk:Song 1', ButtonStyle.Secondary],
       ['np:effect:slowed:Song 1', ButtonStyle.Secondary],
     ])
     expect(textMatching(message, /Nightcore/)).toBe(

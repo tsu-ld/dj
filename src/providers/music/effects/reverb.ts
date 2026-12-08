@@ -1,13 +1,14 @@
 import { SAMPLE_RATE } from './resampler.ts'
 
-const COMB_TUNINGS = [1116, 1188, 1277, 1356, 1422, 1491, 1557, 1617]
+const COMB_TUNINGS = [1116, 1188, 1277, 1356, 1422, 1491, 1557, 1617, 1687, 1749, 1811, 1873]
 const ALLPASS_TUNINGS = [556, 441, 341, 225]
 const STEREO_SPREAD = 25
 const INPUT_GAIN = 0.015
-const FEEDBACK = 0.92
-const DAMPING = 0.12
+const FEEDBACK = 0.93
+const DAMPING = 0.2
 const ALLPASS_FEEDBACK = 0.5
 const HIGH_PASS = 0.9767
+const LOW_PASS = 0.399
 const PRE_DELAY_SECONDS = 0.025
 
 interface Comb {
@@ -31,6 +32,8 @@ export class HallReverb {
   #preIndex = 0
   #highLeft = 0
   #highRight = 0
+  #lowLeft = 0
+  #lowRight = 0
   #previousLeft = 0
   #previousRight = 0
 
@@ -62,6 +65,8 @@ export class HallReverb {
     this.#preIndex = 0
     this.#highLeft = 0
     this.#highRight = 0
+    this.#lowLeft = 0
+    this.#lowRight = 0
     this.#previousLeft = 0
     this.#previousRight = 0
   }
@@ -74,7 +79,11 @@ export class HallReverb {
     this.#preRight[this.#preIndex] = right
     this.#preIndex = (this.#preIndex + 1) % this.#preLeft.length
 
-    const input = (delayedLeft + delayedRight) * 0.5 * INPUT_GAIN
+    this.#lowLeft = delayedLeft * (1 - LOW_PASS) + this.#lowLeft * LOW_PASS
+    this.#lowRight = delayedRight * (1 - LOW_PASS) + this.#lowRight * LOW_PASS
+
+    const inputLeft = this.#lowLeft * INPUT_GAIN
+    const inputRight = this.#lowRight * INPUT_GAIN
     let reverbLeft = 0
     let reverbRight = 0
 
@@ -88,14 +97,14 @@ export class HallReverb {
       const leftSample = leftComb.buffer[leftComb.index] ?? 0
 
       leftComb.store = leftSample * (1 - DAMPING) + leftComb.store * DAMPING
-      leftComb.buffer[leftComb.index] = input + leftComb.store * FEEDBACK
+      leftComb.buffer[leftComb.index] = inputLeft + leftComb.store * FEEDBACK
       leftComb.index = (leftComb.index + 1) % leftComb.buffer.length
       reverbLeft += leftSample
 
       const rightSample = rightComb.buffer[rightComb.index] ?? 0
 
       rightComb.store = rightSample * (1 - DAMPING) + rightComb.store * DAMPING
-      rightComb.buffer[rightComb.index] = input + rightComb.store * FEEDBACK
+      rightComb.buffer[rightComb.index] = inputRight + rightComb.store * FEEDBACK
       rightComb.index = (rightComb.index + 1) % rightComb.buffer.length
       reverbRight += rightSample
     }

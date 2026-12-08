@@ -5,7 +5,7 @@ export const RING_MASK = RING_FRAMES - 1
 const TAPS = 48
 const HALF = TAPS / 2
 const PHASES = 1024
-const CUTOFF = 0.42
+const CUTOFF = 0.385
 
 export const LOOKAHEAD = HALF + 1
 

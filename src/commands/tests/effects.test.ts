@@ -23,6 +23,8 @@ describe('effect requests', () => {
     expect(parseEffectMode('volvé a la original')).toBe('original')
     expect(parseEffectMode('back to normal')).toBe('original')
     expect(parseEffectMode('make it nightcore')).toBe('nightcore')
+    expect(parseEffectMode('ponela voz de ardilla')).toBe('chipmunk')
+    expect(parseEffectMode('chipmunk')).toBe('chipmunk')
     expect(parseEffectMode('slow it down with reverb')).toBe('slowed')
     expect(parseEffectMode('poné un tema tranquilo')).toBeNull()
     expect(parseEffectMode('background music')).toBeNull()
@@ -58,7 +60,7 @@ describe('effect requests', () => {
 
     const outcome = await bus.run(
       'effect',
-      { mode: 'chipmunk' },
+      { mode: 'robot' },
       fakeContext({ ui, services: { music } }),
     )
 
@@ -85,11 +87,11 @@ describe('effect requests', () => {
     expect(route?.args).toEqual({ mode: 'slowed' })
   })
 
-  test('the DJ sees an effect tool with the three sounds', () => {
+  test('the DJ sees an effect tool with the four sounds', () => {
     const tool = bus.tools.find((candidate) => candidate.name === 'effect')
 
     expect(tool?.parameters).toMatchObject({
-      properties: { mode: { enum: ['original', 'nightcore', 'slowed'] } },
+      properties: { mode: { enum: ['original', 'nightcore', 'slowed', 'chipmunk'] } },
       required: ['mode'],
     })
   })

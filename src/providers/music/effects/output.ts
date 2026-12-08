@@ -77,12 +77,12 @@ export function approach(value: number, target: number, step: number): number {
 }
 
 function softClip(value: number): number {
-  if (value > 0.95) {
-    return 0.95 + 0.05 * Math.tanh((value - 0.95) / 0.05)
+  if (value > 0.9) {
+    return 0.9 + 0.05 * Math.tanh((value - 0.9) / 0.05)
   }
 
-  if (value < -0.95) {
-    return -0.95 - 0.05 * Math.tanh((-value - 0.95) / 0.05)
+  if (value < -0.9) {
+    return -0.9 - 0.05 * Math.tanh((-value - 0.9) / 0.05)
   }
 
   return value
