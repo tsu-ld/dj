@@ -1,15 +1,16 @@
 import type { GuildMember, GuildTextBasedChannel, VoiceBasedChannel } from 'discord.js'
 
-export type EffectMode = 'original' | 'nightcore' | 'slowed'
+export type EffectMode = 'original' | 'nightcore' | 'slowed' | 'chipmunk'
 
 export const EFFECT_LABELS: Readonly<Record<EffectMode, string>> = {
   original: 'Original',
   nightcore: 'Nightcore',
   slowed: 'Slowed + reverb',
+  chipmunk: 'Chipmunk',
 }
 
 export function isEffectMode(value: unknown): value is EffectMode {
-  return value === 'original' || value === 'nightcore' || value === 'slowed'
+  return value === 'original' || value === 'nightcore' || value === 'slowed' || value === 'chipmunk'
 }
 
 export function effectLabel(mode: EffectMode): string {

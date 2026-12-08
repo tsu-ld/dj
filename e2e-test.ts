@@ -348,6 +348,23 @@ if (effectSong !== undefined) {
   }
 }
 
+const chipmunkStart = audioMs()
+
+await music.setEffect(GUILD, 'chipmunk')
+await Bun.sleep(4000)
+
+const chipmunkEffect = music.effect(GUILD)
+const chipmunkDelta = audioMs() - chipmunkStart
+
+if (chipmunkEffect === 'chipmunk' && chipmunkDelta > 3500 && chipmunkDelta < 4600) {
+  pass(`chipmunk pitches up without speeding up (${chipmunkDelta}ms of source in 4s)`)
+} else {
+  fail(
+    'chipmunk pitches up without speeding up',
+    `effect=${chipmunkEffect} sourceDelta=${chipmunkDelta}ms song=${currentSong()}`,
+  )
+}
+
 const slowedStart = audioMs()
 
 await music.setEffect(GUILD, 'slowed')
@@ -391,10 +408,10 @@ await Bun.sleep(3000)
 await music.skip(GUILD, { id: 'e2e', name: 'e2e' })
 await Bun.sleep(5000)
 
-if (music.effect(GUILD) === 'original') {
-  pass('the next song resets to original')
+if (music.effect(GUILD) === 'slowed') {
+  pass('the next song keeps the sound')
 } else {
-  fail('the next song resets to original', `effect=${music.effect(GUILD)}`)
+  fail('the next song keeps the sound', `effect=${music.effect(GUILD)}`)
 }
 
 await cleanup()

@@ -46,10 +46,7 @@ export function effectController(): EffectController {
     begin(guildId, song, seekSeconds) {
       const session = sessionOf(guildId)
 
-      if (session.song !== song) {
-        session.song = song
-        session.mode = 'original'
-      }
+      session.song = song
 
       if (session.faulted) {
         session.mode = 'original'

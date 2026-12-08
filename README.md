@@ -57,7 +57,7 @@ One card per server shows:
 - a progress bar that moves every 15 seconds;
 - the next three songs;
 - buttons for pause, skip, shuffle, radio, the queue and leave. **Leave** asks before it stops the music.
-- Original, Nightcore and Slowed + reverb for the current song. The switch continues from the same musical position, and the next song starts clean.
+- Original, Nightcore, Chipmunk and Slowed + reverb for the current song. The switch continues from the same musical position, and the sound stays until you change it or the bot leaves.
 
 The queue view pages through everything waiting. When the chat scrolls past the card, it reposts itself at the bottom.
 

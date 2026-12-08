@@ -9,6 +9,7 @@ import { requireSameVoiceChannel } from './voice.ts'
 const ORIGINAL =
   /\b(original|normal|default|reset|off|sin efecto|quita|quitale|sacale|saca el efecto|volve|volver|back|as it was)\b/
 const NIGHTCORE = /\b(nightcore|night core|acelera\w*|mas rapido|mas rapida|faster|speed up)\b/
+const CHIPMUNK = /\b(chipmunk|chip monk|ardilla|ardillita)\b/
 const SLOWED = /\b(slowed|slow\w*|reverb\w*|mas lento|mas lenta|lenta|lento|ralentiza\w*)\b/
 
 export function parseEffectMode(text: string): EffectMode | null {
@@ -23,6 +24,10 @@ export function parseEffectMode(text: string): EffectMode | null {
 
   if (NIGHTCORE.test(normalized)) {
     return 'nightcore'
+  }
+
+  if (CHIPMUNK.test(normalized)) {
+    return 'chipmunk'
   }
 
   if (SLOWED.test(normalized)) {
@@ -55,13 +60,17 @@ function confirmation(mode: EffectMode): string {
     return MESSAGES.effectSlowed
   }
 
+  if (mode === 'chipmunk') {
+    return MESSAGES.effectChipmunk
+  }
+
   return MESSAGES.effectOriginal
 }
 
 export const effect: QueueSpec = {
   name: 'effect',
   description:
-    'Change how the current song sounds without restarting it: original, nightcore (faster and higher) or slowed + reverb (slower and lower with a hall). Users say: hacela nightcore, ponela slowed and reverb, volve a la original, normal, mas lenta con reverb, acelerala.',
+    'Change how the current song sounds without restarting it: original, nightcore (faster and higher), chipmunk (pitched up without speeding up) or slowed + reverb (slower and lower with a hall). Users say: hacela nightcore, ponela slowed and reverb, volve a la original, normal, mas lenta con reverb, acelerala, ponela voz de ardilla.',
   requiresQueue: true,
   authorize: requireSameVoiceChannel,
   parameters: {
@@ -69,7 +78,7 @@ export const effect: QueueSpec = {
     properties: {
       mode: {
         type: 'string',
-        enum: ['original', 'nightcore', 'slowed'],
+        enum: ['original', 'nightcore', 'slowed', 'chipmunk'],
         description: 'The sound of the current song.',
       },
     },

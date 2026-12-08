@@ -186,6 +186,12 @@ export function nowPlayingMessage(view: QueueView, elapsedMs: number | null): Vi
           view.effect === 'nightcore' ? ButtonStyle.Primary : ButtonStyle.Secondary,
         ),
         button(
+          'Chipmunk',
+          effectId('chipmunk', track.id),
+          '🐿️',
+          view.effect === 'chipmunk' ? ButtonStyle.Primary : ButtonStyle.Secondary,
+        ),
+        button(
           'Slowed',
           effectId('slowed', track.id),
           '🌊',

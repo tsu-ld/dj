@@ -3,22 +3,20 @@ import { Transform } from 'node:stream'
 import { performance } from 'node:perf_hooks'
 import type { EffectStreamOptions, ScheduledMode } from './presets.ts'
 import { EFFECT_PRESETS } from './presets.ts'
-import { interpolateAt, LOOKAHEAD, RING_MASK, resampleAt, SAMPLE_RATE } from './resampler.ts'
+import { interpolateAt, RING_MASK, resampleAt, SAMPLE_RATE } from './resampler.ts'
 import { approach, EndFade, PcmOutput } from './output.ts'
 import { SampleRing } from './ring.ts'
 import { StreamStats } from './stats.ts'
 import { BLOCK_FRAMES, SourceClock } from './clock.ts'
+import { PITCH_LOOKAHEAD, PitchStage } from './pitch.ts'
 import { HallReverb } from './reverb.ts'
-import {
-  CROSSFADE_FRAMES,
-  END_FADE_SOURCE_FRAMES,
-  RATE_STEP,
-  TAIL_FADE_FRAMES,
-  TAIL_FRAMES,
-  WET_STEP,
-} from './timing.ts'
+import { renderTail } from './tail.ts'
+import { CROSSFADE_FRAMES, RATE_STEP, WET_STEP } from './timing.ts'
 
 type Stage = 'dry' | 'toProcessed' | 'processed' | 'toDry'
+
+const STREAM_LOOKAHEAD = PITCH_LOOKAHEAD
+const END_FADE_FRAMES = 300
 
 export class EffectStream extends Transform {
   vol = 1
@@ -35,6 +33,7 @@ export class EffectStream extends Transform {
   #rendered = 0
   #flushEnd = 0
   #fade = new EndFade()
+  #pitch: PitchStage
   faulted = false
   #stats = new StreamStats()
   #clock: SourceClock
@@ -64,6 +63,7 @@ export class EffectStream extends Transform {
     this.#mix = active ? 1 : 0
     this.#read = 0
     this.#clock = new SourceClock(Math.round((options.sourceOffsetSeconds ?? 0) * SAMPLE_RATE))
+    this.#pitch = new PitchStage(mode === 'chipmunk', preset.pitch)
     this.#output = new PcmOutput((block) => this.push(block))
     this.#schedule = options.schedule === undefined ? [] : [...options.schedule]
   }
@@ -85,6 +85,9 @@ export class EffectStream extends Transform {
   }
 
   setMode(mode: EffectMode): void {
+    const next = EFFECT_PRESETS[mode]
+
+    this.#pitch.set(mode === 'chipmunk', next.pitch)
     if (mode === this.#mode) {
       return
     }
@@ -101,7 +104,7 @@ export class EffectStream extends Transform {
       return
     }
 
-    const preset = EFFECT_PRESETS[mode]
+    const preset = next
 
     if (this.#stage !== 'processed') {
       this.#stage = 'toProcessed'
@@ -149,12 +152,12 @@ export class EffectStream extends Transform {
     if (!this.faulted) {
       try {
         this.#flushEnd = this.#ring.write
-        this.#fade.start(Math.ceil((this.#flushEnd - this.#read) / Math.max(this.#rate, 0.01)))
-        this.#ring.pushZeros(LOOKAHEAD)
+        this.#fade.start(END_FADE_FRAMES)
+        this.#ring.pushZeros(STREAM_LOOKAHEAD)
         this.#generate(true)
         this.#fade.stop()
         this.#output.flush()
-        this.#renderTail()
+        renderTail(this.#reverb, this.#wet, this.#frame, () => this.#writeFrame())
         this.#output.flush()
       } catch {
         this.faulted = true
@@ -173,14 +176,14 @@ export class EffectStream extends Transform {
 
   #canGenerate(flush: boolean): boolean {
     if (this.#stage === 'dry') {
-      return this.#read < (flush ? this.#flushEnd : this.#ring.write - END_FADE_SOURCE_FRAMES)
+      return this.#read < (flush ? this.#flushEnd : this.#ring.write - STREAM_LOOKAHEAD)
     }
 
     if (flush) {
       return this.#read < this.#flushEnd
     }
 
-    return this.#read < this.#ring.write - END_FADE_SOURCE_FRAMES
+    return this.#read < this.#ring.write - STREAM_LOOKAHEAD
   }
 
   #nextFrame(): void {
@@ -201,7 +204,8 @@ export class EffectStream extends Transform {
 
     if (this.#stage === 'dry') {
       const index = Math.round(this.#read) & RING_MASK
-      const fade = this.#fade.gain()
+      const fade =
+        this.#flushEnd > 0 && this.#read >= this.#flushEnd - END_FADE_FRAMES ? this.#fade.gain() : 1
 
       this.#read += 1
       this.#rendered++
@@ -223,7 +227,7 @@ export class EffectStream extends Transform {
       this.#rate = approach(this.#rate, 1, RATE_STEP)
       this.#wet = approach(this.#wet, 0, WET_STEP)
 
-      if (this.#rate === 1 && this.#wet === 0) {
+      if (this.#rate === 1 && this.#wet === 0 && this.#pitch.mix === 0) {
         this.#read = Math.round(this.#read)
         this.#mix = Math.max(0, this.#mix - 1 / CROSSFADE_FRAMES)
 
@@ -245,18 +249,27 @@ export class EffectStream extends Transform {
 
     interpolateAt(this.#ring.left, this.#ring.right, this.#read, this.#frame)
     resampleAt(this.#ring.left, this.#ring.right, this.#read, this.#resampled)
+    this.#pitch.step()
+    const pitched = this.#pitch.process(
+      this.#ring.left,
+      this.#ring.right,
+      this.#read,
+      this.#resampled,
+    )
     this.#read += this.#rate
     this.#rendered++
-    this.#reverb.process(
-      this.#resampled[0] ?? 0,
-      this.#resampled[1] ?? 0,
-      this.#wet,
-      this.#reverbed,
-    )
+    if (this.#wet > 0 || this.#targetWet > 0) {
+      this.#reverb.process(pitched[0] ?? 0, pitched[1] ?? 0, this.#wet, this.#reverbed)
+    } else {
+      this.#reverbed[0] = 0
+      this.#reverbed[1] = 0
+    }
 
-    const dryGain = 1 - 0.18 * Math.min(1, this.#wet / EFFECT_PRESETS.slowed.wet)
-    const left = ((this.#resampled[0] ?? 0) * dryGain + (this.#reverbed[0] ?? 0)) * this.vol
-    const right = ((this.#resampled[1] ?? 0) * dryGain + (this.#reverbed[1] ?? 0)) * this.vol
+    const fade =
+      this.#flushEnd > 0 && this.#read >= this.#flushEnd - END_FADE_FRAMES ? this.#fade.gain() : 1
+    const dryGain = 1 - 0.22 * Math.min(1, this.#wet / EFFECT_PRESETS.slowed.wet)
+    const left = ((pitched[0] ?? 0) * dryGain * fade + (this.#reverbed[0] ?? 0)) * this.vol
+    const right = ((pitched[1] ?? 0) * dryGain * fade + (this.#reverbed[1] ?? 0)) * this.vol
 
     if (this.#mix >= 1) {
       this.#frame[0] = left
@@ -270,28 +283,6 @@ export class EffectStream extends Transform {
   }
 
   #writeFrame(): void {
-    this.#output.write(
-      this.#frame[0] ?? 0,
-      this.#frame[1] ?? 0,
-      this.#stage !== 'dry',
-      this.#fade.gain(),
-    )
-  }
-
-  #renderTail(): void {
-    if (this.#wet < 0.001) {
-      return
-    }
-
-    for (let frame = 0; frame < TAIL_FRAMES; frame++) {
-      this.#reverb.process(0, 0, this.#wet, this.#reverbed)
-
-      const fade =
-        frame < TAIL_FRAMES - TAIL_FADE_FRAMES ? 1 : (TAIL_FRAMES - frame) / TAIL_FADE_FRAMES
-
-      this.#frame[0] = (this.#reverbed[0] ?? 0) * fade
-      this.#frame[1] = (this.#reverbed[1] ?? 0) * fade
-      this.#writeFrame()
-    }
+    this.#output.write(this.#frame[0] ?? 0, this.#frame[1] ?? 0, true)
   }
 }

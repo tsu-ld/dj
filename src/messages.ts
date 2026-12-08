@@ -43,6 +43,7 @@ export const MESSAGES = {
   effectOriginal: 'Back to the original.',
   effectNightcore: 'Nightcore on.',
   effectSlowed: 'Slowed + reverb on.',
+  effectChipmunk: 'Chipmunk on.',
   effectUnknown: 'I can do original, nightcore or slowed + reverb.',
   effectStale: 'That song already ended.',
   effectUnavailable: "I can't change the sound right now, but the music keeps playing.",
